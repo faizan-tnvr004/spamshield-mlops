@@ -1,0 +1,27 @@
+services:
+  api:
+    image: ${SPAMSHIELD_IMAGE:?Set SPAMSHIELD_IMAGE}
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:8000:8000"
+    healthcheck:
+      test: ["CMD", "python", "-c", "from urllib.request import urlopen; urlopen('http://localhost:8000/health', timeout=3).close()"]
+      interval: 5s
+      timeout: 4s
+      retries: 12
+  ui:
+    image: ${SPAMSHIELD_IMAGE:?Set SPAMSHIELD_IMAGE}
+    restart: unless-stopped
+    command: ["streamlit", "run", "src/ui.py", "--server.address=0.0.0.0", "--server.port=8501", "--server.headless=true"]
+    environment:
+      SPAMSHIELD_API_URL: http://api:8000
+    ports:
+      - "${SPAMSHIELD_UI_BIND:-127.0.0.1}:8501:8501"
+    depends_on:
+      api:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "python", "-c", "from urllib.request import urlopen; urlopen('http://localhost:8501/_stcore/health', timeout=3).close()"]
+      interval: 5s
+      timeout: 4s
+      retries: 12

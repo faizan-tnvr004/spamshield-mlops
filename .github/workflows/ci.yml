@@ -1,0 +1,114 @@
+name: SpamShield CI/CD
+
+on:
+  push:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write
+      packages: write
+    env:
+      AWS_REGION: ${{ vars.AWS_REGION }}
+      AWS_ROLE_ARN: ${{ vars.AWS_ROLE_ARN }}
+      DVC_S3_URL: ${{ vars.DVC_S3_URL }}
+      ECR_REPOSITORY: ${{ vars.ECR_REPOSITORY }}
+      DAGSHUB_USER: ${{ secrets.DAGSHUB_USER }}
+      DAGSHUB_TOKEN: ${{ secrets.DAGSHUB_TOKEN }}
+    outputs:
+      image: ${{ steps.publish.outputs.image }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install dependencies
+        run: pip install -r requirements-serving.txt 'dvc[s3]' pytest httpx ruff
+      - uses: aws-actions/configure-aws-credentials@v4
+        if: github.ref == 'refs/heads/main' && env.AWS_ROLE_ARN != ''
+        with:
+          role-to-assume: ${{ env.AWS_ROLE_ARN }}
+          aws-region: ${{ env.AWS_REGION }}
+      - run: ruff check --select E9,F63,F7,F82 src tests
+      - name: Restore the trained model
+        run: |
+          if [[ "$GITHUB_REF" == refs/heads/main && -n "$DVC_S3_URL" ]]; then
+            dvc remote add --local s3 "$DVC_S3_URL"
+            dvc pull -r s3 models/model.joblib
+          else
+            if [[ -n "$DAGSHUB_USER" && -n "$DAGSHUB_TOKEN" ]]; then
+              dvc remote modify --local origin auth basic
+              dvc remote modify --local origin user "$DAGSHUB_USER"
+              dvc remote modify --local origin password "$DAGSHUB_TOKEN"
+            fi
+            python -c "from pathlib import Path; from src.model_store import restore; restore(Path('models/model.joblib'))"
+          fi
+      - run: python -m pytest -q
+      - run: docker build -t spamshield:"$GITHUB_SHA" .
+      - name: Smoke test the API and UI
+        run: |
+          export SPAMSHIELD_IMAGE="spamshield:$GITHUB_SHA"
+          compose=(docker compose -f deploy/compose.yaml)
+          trap '"${compose[@]}" logs; "${compose[@]}" down' EXIT
+          "${compose[@]}" up -d --wait --wait-timeout 120
+          curl -fsS http://127.0.0.1:8501/_stcore/health
+          curl -fsS -H 'Content-Type: application/json' \
+            -d '{"text":"Claim your free prize now!"}' http://127.0.0.1:8000/predict
+      - name: Publish tested runtime to GHCR
+        if: github.ref == 'refs/heads/main'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          echo "$GH_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          tag="ghcr.io/${GITHUB_REPOSITORY,,}:$GITHUB_SHA"
+          docker tag "spamshield:$GITHUB_SHA" "$tag"
+          docker push "$tag"
+      - uses: aws-actions/amazon-ecr-login@v2
+        id: ecr
+        if: github.ref == 'refs/heads/main' && env.AWS_ROLE_ARN != '' && env.ECR_REPOSITORY != ''
+      - name: Publish to ECR
+        id: publish
+        if: steps.ecr.outcome == 'success'
+        env:
+          ECR_REGISTRY: ${{ steps.ecr.outputs.registry }}
+        run: |
+          image="$ECR_REGISTRY/$ECR_REPOSITORY:$GITHUB_SHA"
+          docker tag "spamshield:$GITHUB_SHA" "$image"
+          docker push "$image"
+          deployed_image=$(docker image inspect --format '{{index .RepoDigests 0}}' "$image")
+          echo "image=$deployed_image" >> "$GITHUB_OUTPUT"
+
+  deploy:
+    needs: build
+    if: needs.build.outputs.image != '' && vars.EC2_INSTANCE_ID != ''
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write
+    concurrency:
+      group: spamshield-production
+    env:
+      AWS_REGION: ${{ vars.AWS_REGION }}
+      INSTANCE_ID: ${{ vars.EC2_INSTANCE_ID }}
+      IMAGE: ${{ needs.build.outputs.image }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ vars.AWS_ROLE_ARN }}
+          aws-region: ${{ env.AWS_REGION }}
+      - name: Deploy to EC2 through Systems Manager
+        shell: bash
+        run: |
+          latest=$(git ls-remote --exit-code origin refs/heads/main | cut -f1)
+          if [[ "$latest" == "$GITHUB_SHA" ]]; then
+            bash deploy/send-deployment.sh
+          else
+            echo "Skipping deployment because main advanced."
+          fi

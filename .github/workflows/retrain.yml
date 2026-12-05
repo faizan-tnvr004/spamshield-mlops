@@ -1,0 +1,23 @@
+name: Retrain candidate
+on: workflow_dispatch
+permissions:
+  contents: read
+jobs:
+  retrain:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install -r requirements.txt
+      - run: dvc repro --force
+        env:
+          MLFLOW_TRACKING_URI: sqlite:///mlflow.db
+      - uses: actions/upload-artifact@v4
+        with:
+          name: candidate-and-evaluation
+          path: |
+            reports/metrics.json
+            models/model.joblib
+            dvc.lock

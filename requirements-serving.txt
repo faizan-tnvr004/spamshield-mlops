@@ -1,0 +1,10 @@
+fastapi
+uvicorn
+streamlit
+prometheus-client
+requests
+joblib
+pandas
+pyyaml
+scikit-learn==1.9.1
+

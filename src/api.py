@@ -7,6 +7,7 @@ from time import perf_counter
 
 import joblib
 from fastapi import FastAPI, HTTPException, Request, Response
+from fastapi.responses import FileResponse
 from prometheus_client import CONTENT_TYPE_LATEST, CollectorRegistry, Counter, Histogram, generate_latest
 from pydantic import BaseModel, Field
 
@@ -63,6 +64,11 @@ async def measure_predictions(request, call_next):
             elapsed * 1000,
             getattr(request.state, "prediction_label", "-"),
         )
+
+
+@app.get("/", include_in_schema=False)
+def homepage():
+    return FileResponse(Path(__file__).with_name("index.html"), media_type="text/html")
 
 
 @app.get("/health")

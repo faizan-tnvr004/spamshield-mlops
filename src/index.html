@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SpamShield · SMS checker</title>
+<style>
+:root{color-scheme:light;--ink:#193a32;--line:#b6c4b9;--green:#184f43}
+*{box-sizing:border-box}
+body{margin:0;background:#f6f4eb;color:var(--ink);font:1rem/1.5 system-ui,sans-serif}
+main{max-width:46rem;margin:clamp(2rem,8vh,6rem) auto;padding:0 1.25rem 3rem}
+header,footer,.actions{display:flex;align-items:center;justify-content:space-between;gap:1rem}
+header{border-bottom:2px solid var(--ink);padding-bottom:1rem}
+header strong{font-size:1.15rem}header strong span{margin-right:.5em}
+a{color:var(--green);text-underline-offset:.2em}
+h1{font:normal clamp(3rem,8vw,5rem)/1 Georgia,serif;letter-spacing:-.04em;margin:2rem 0 .7rem}
+p{margin:0 0 1.5rem}
+form{background:#fff;border:1px solid var(--line);padding:clamp(1rem,4vw,1.75rem);border-radius:.6rem}
+label{display:block;font-weight:650;margin-bottom:.65rem}
+textarea{display:block;width:100%;min-height:9rem;padding:1rem;border:1px solid #859d90;border-radius:.35rem;background:#f6f8f3;color:var(--ink);font:inherit;resize:vertical}
+textarea::placeholder{color:#57695f}.actions{margin-top:1rem}
+button{border:0;border-radius:.35rem;color:white;background:var(--green);padding:.8rem 1.25rem;font:600 1rem system-ui;cursor:pointer}
+button:hover{background:#286451}button:disabled{opacity:.65;cursor:wait}
+:focus-visible{outline:3px solid #397db1;outline-offset:3px}
+small{color:#4b6358;font-variant-numeric:tabular-nums}
+#result:not(:empty){border-left:4px solid var(--green);margin-top:1.4rem;padding:.2rem 1rem}
+#result strong{display:block;font:normal 1.9rem Georgia,serif}
+footer{margin-top:1.25rem;font-size:.9rem}
+</style>
+<main>
+  <header><strong><span aria-hidden="true">✉</span>SpamShield</strong><a href="/docs">API docs</a></header>
+  <h1>Check an SMS</h1>
+  <p>Paste a message to check for spam and see the model’s confidence.</p>
+  <form id="checker">
+    <label for="sms">Message text</label>
+    <textarea id="sms" maxlength="5000" required placeholder="Type or paste the message here…"></textarea>
+    <div class="actions"><button>Check message</button><small id="count">0 / 5,000</small></div>
+  </form>
+  <div id="result" role="status" aria-live="polite"></div>
+</main>
+<script>
+const form = document.querySelector('#checker');
+const sms = document.querySelector('#sms');
+const button = form.querySelector('button');
+const result = document.querySelector('#result');
+sms.addEventListener('input', () => {
+  document.querySelector('#count').textContent = sms.value.length.toLocaleString() + ' / 5,000';
+  result.replaceChildren();
+});
+form.addEventListener('submit', async event => {
+  event.preventDefault();
+  const text = sms.value.trim();
+  if (!text) { result.textContent = 'Enter a message first.'; sms.focus(); return; }
+  button.disabled = true;
+  sms.readOnly = true;
+  button.textContent = 'Checking…';
+  result.replaceChildren();
+  try {
+    const response = await fetch('/predict', {
+      method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({text}),
+      signal: AbortSignal.timeout(30000)
+    });
+    if (response.status === 422) { result.textContent = 'Include a word or number in the message.'; return; }
+    if (!response.ok) throw new Error();
+    const data = await response.json();
+    const label = document.createElement('strong');
+    label.textContent = data.label === 'spam' ? 'Likely spam' : 'Likely not spam';
+    result.append(label, 'Model confidence · ' + (data.confidence * 100).toFixed(1) + '%');
+  } catch {
+    result.textContent = 'The classifier could not respond. Please try again.';
+  } finally {
+    sms.readOnly = false;
+    button.disabled = false;
+    button.textContent = 'Check message';
+  }
+});
+</script>
+</html>

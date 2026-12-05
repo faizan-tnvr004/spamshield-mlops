@@ -2,5 +2,6 @@
 !requirements-serving.txt
 !src/
 !src/*.py
+!src/index.html
 !.streamlit/
 !.streamlit/config.toml

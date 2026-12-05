@@ -13,6 +13,13 @@ def client():
         yield session
 
 
+def test_homepage_serves_checker(client):
+    page = client.get("/")
+    assert page.status_code == 200
+    assert page.headers["content-type"].startswith("text/html")
+    assert "Check an SMS" in page.text
+
+
 def test_predict_and_monitor(client):
     assert client.get("/health").json() == {"status": "ok"}
     response = client.post("/predict", json={"text": "Congratulations! Claim your free prize now."})

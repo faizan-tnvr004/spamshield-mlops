@@ -1,5 +1,7 @@
 # SpamShield — SMS spam detection and MLOps
 
+[Try SpamShield on Render](https://spamshield-mlops-api.onrender.com/docs). Open **POST /predict**, select **Try it out**, enter an SMS, and click **Execute**. [Service health](https://spamshield-mlops-api.onrender.com/health).
+
 SMS spam detection pipeline: DVC-versioned data, validated, trained with a baseline (Logistic Regression) and
 two further models (Naive Bayes, Random Forest), tracked in MLflow and registered in the Model Registry (Staging).
 

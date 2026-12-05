@@ -4,7 +4,7 @@
 
 The Phase 2 source, redesigned Streamlit UI, Compose stack, monitoring and drift checks are on main. The [CI build](https://github.com/faizan-tnvr004/spamshield-mlops/actions/runs/47527153478) published the runtime image, and the [manual retraining run](https://github.com/faizan-tnvr004/spamshield-mlops/actions/runs/47527308882) produced a candidate and evaluation artifact. See the [four-page report](SpamShield_Phase2.pdf) and [architecture diagram](Architecture.svg).
 
-Cloud account connection, deployment, and the resulting public URL and screenshot are pending. Add that evidence to the report and refresh the submission ZIP once the cloud service is ready.
+The [public Render API](https://spamshield-mlops-api.onrender.com/docs) passed a health check and returned a spam prediction. The [live response screenshot](evidence/render-prediction.png) is included in the updated four-page report. The separate Streamlit interface was verified locally.
 
 ## Historical snapshot · 4 December 2026
 

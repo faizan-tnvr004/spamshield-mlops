@@ -1,5 +1,13 @@
 # SpamShield project overview
 
+## Update · 5 December 2026
+
+The Phase 2 source, redesigned Streamlit UI, Compose stack, monitoring and drift checks are on main. The [CI build](https://github.com/faizan-tnvr004/spamshield-mlops/actions/runs/47527153478) published the runtime image, and the [manual retraining run](https://github.com/faizan-tnvr004/spamshield-mlops/actions/runs/47527308882) produced a candidate and evaluation artifact. See the [four-page report](SpamShield_Phase2.pdf) and [architecture diagram](Architecture.svg).
+
+Cloud account connection, deployment, and the resulting public URL and screenshot are pending. Add that evidence to the report and refresh the submission ZIP once the cloud service is ready.
+
+## Historical snapshot · 4 December 2026
+
 SpamShield classifies SMS messages as **spam** or **not spam** and shows the model's confidence for the returned label. The project demonstrates a reproducible ML workflow from data ingestion through training, serving, and monitoring.
 
 ## How it works
